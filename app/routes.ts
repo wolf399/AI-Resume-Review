@@ -8,5 +8,9 @@ export default [
   route('/auth', 'routes/auth.tsx'),
 
   // Route for "/upload"
-  route('/upload', 'routes/upload.tsx')
+  route('/upload', 'routes/upload.tsx'),
+
+  route('/resume/:id', 'routes/resume.tsx'),
+  // Route for "/wipe"
+  route('/wipe', 'routes/wipe.tsx'),
 ] satisfies RouteConfig;

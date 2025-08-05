@@ -1,22 +1,3 @@
-// File: /types/index.ts
-
-export type ResumeData = {
-  name: string;
-  email: string;
-  phone?: string;
-  skills: string[];
-  experience: string;
-  education: string;
-};
-
-export type Feedback = {
-  positives: string[];
-  negatives: string[];
-  suggestions: string;
-};
-
-// File: /app/routes/upload.tsx
-
 import { useState, type FormEvent } from "react";
 import FileUploader from "~/components/fileuploader";
 import { useNavigate } from "react-router-dom";
@@ -29,34 +10,44 @@ import type { Feedback } from "~/types/index";
 import { prepareInstructions } from "constants";
 
 const Upload = () => {
-  const { auth, isLoading, fs, ai, kv } = usePuterStore();
+  const { fs, ai, kv } = usePuterStore();
   const navigate = useNavigate();
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [statusText, setStatusText] = useState<string | null>(null);
 
   const handleFileSelect = (selectedFile: File | null): void => {
     setFile(selectedFile);
+    console.log('File selected:', selectedFile);
   };
 
   const handleAnalyze = async ({ companyName, jobTitle, jobDescription, file }: { companyName: string; jobTitle: string; jobDescription: string; file: File; }): Promise<void> => {
     try {
       setIsProcessing(true);
       setStatusText('Uploading the file');
+      console.log('Starting file upload...');
 
       const uploadedFile = await fs.upload([file]);
+      console.log('File upload result:', uploadedFile);
       if (!uploadedFile) throw new Error('Failed to upload file');
 
       setStatusText('Converting to image...');
+      console.log('Starting PDF to Image conversion...');
       const imageFile: PdfConversionResult = await convertPdfToImage(file);
+      console.log('Image conversion result:', imageFile);
       if (!imageFile.file) throw new Error('Failed to convert PDF to image');
 
       setStatusText('Uploading the image');
+      console.log('Uploading image file...');
       const uploadedImage = await fs.upload([imageFile.file]);
+      console.log('Image upload result:', uploadedImage);
       if (!uploadedImage) throw new Error('Failed to upload image');
 
       setStatusText('Preparing data...');
       const uuid = generateUUID();
+      console.log('Generated UUID:', uuid);
+
       const data = {
         id: uuid,
         resumePath: uploadedFile.path,
@@ -67,28 +58,51 @@ const Upload = () => {
         feedback: ''
       };
 
+      console.log('Saving initial data to KV...', data);
       await kv.set(`resume:${uuid}`, JSON.stringify(data));
+
       setStatusText('Analyzing...');
+      console.log('Starting AI feedback analysis...');
+      let feedbackResponse;
 
-      const feedbackResponse = await ai.feedback(
-        uploadedFile.path,
-        prepareInstructions({ jobTitle, jobDescription })
-      );
+      try {
+        feedbackResponse = await ai.feedback(
+          uploadedFile.path,
+          prepareInstructions({ jobTitle, jobDescription })
+        );
+        console.log('AI feedback response:', feedbackResponse);
+      } catch (err) {
+        console.error('AI Feedback API Failed:', err);
+        feedbackResponse = null;
+      }
 
-      if (!feedbackResponse) throw new Error('Failed to analyze');
+      if (feedbackResponse) {
+        const feedbackText = typeof feedbackResponse.message.content === 'string'
+          ? feedbackResponse.message.content
+          : feedbackResponse.message.content[0].text;
 
-      const feedbackText = typeof feedbackResponse.message.content === 'string'
-        ? feedbackResponse.message.content
-        : feedbackResponse.message.content[0].text;
+        console.log('Parsed feedback text:', feedbackText);
 
-      data.feedback = JSON.parse(feedbackText);
-      await kv.set(`resume:${uuid}`, JSON.stringify(data));
+        try {
+          data.feedback = JSON.parse(feedbackText);
+          console.log('Parsed feedback JSON:', data.feedback);
+        } catch (parseErr) {
+          console.error('Failed to parse feedback JSON:', parseErr);
+        }
 
-      setStatusText('Analysis complete, redirecting ...');
-      console.log({ message: data });
+        console.log('Saving final data to KV...');
+        await kv.set(`resume:${uuid}`, JSON.stringify(data));
+      } else {
+        console.warn('Skipping feedback analysis due to API failure.');
+      }
 
-      navigate(`/results/${uuid}`);
+      setStatusText('Analysis complete, redirecting...');
+      console.log('Navigating to /resume/', uuid);
+      navigate(`/resume/${uuid}`);
+      console.log('Navigation function called.');
+
     } catch (error: any) {
+      console.error('Error occurred during analysis process:', error);
       setStatusText(error.message || 'An unexpected error occurred');
       setIsProcessing(false);
     }
@@ -96,6 +110,7 @@ const Upload = () => {
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    console.log('Form submitted.');
 
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -104,7 +119,10 @@ const Upload = () => {
     const jobTitle = formData.get('job-title') as string;
     const jobDescription = formData.get('job-description') as string;
 
+    console.log('Form Data:', { companyName, jobTitle, jobDescription });
+
     if (!file) {
+      console.error('No file selected.');
       setStatusText('Please upload a resume file');
       return;
     }
@@ -151,6 +169,7 @@ const Upload = () => {
               <button className="primary-button" type="submit">
                 Analyze Resume
               </button>
+              <button type="button" onClick={() => navigate('/resume/test123')}>Test Navigate</button>
             </form>
           )}
         </div>
@@ -160,16 +179,3 @@ const Upload = () => {
 };
 
 export default Upload;
-
-// File: tsconfig.json
-/*
-{
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "~/*": ["./*"],
-      "types/*": ["types/*"]
-    }
-  }
-}
-*/

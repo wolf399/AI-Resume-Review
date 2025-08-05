@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import ScoreCircle from "./scorecircle";
+import { useEffect } from "react";
 
 // Define the props interface for ResumeCard to explicitly type the 'resume' prop.
 interface ResumeCardProps {
@@ -7,6 +8,9 @@ interface ResumeCardProps {
 }
 
 const ResumeCard = ({ resume }: ResumeCardProps) => {
+  
+
+  // Removed useEffect block as it referenced an undefined 'resumes' variable and is not needed for hardcoded images.
   // Function to determine the image source based on resume.id
   const getHardcodedImagePath = (id: string) => {
     switch (id) {

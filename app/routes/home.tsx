@@ -15,6 +15,7 @@ export default function Home() {
       navigate('/auth?next=/');
     }
   }, [auth.isAuthenticated, navigate]);
+  
 
     return (
         <main className="bg-[url('/images/bg-main.svg')] bg-cover min-h-screen">
